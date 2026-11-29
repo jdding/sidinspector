@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -50,7 +51,7 @@ def main() -> None:
         top_k=1,
         max_pair_events=100,
     )
-    (out_dir / "preflight_summary.json").write_text(str(preflight) + "\n", encoding="utf-8")
+    (out_dir / "preflight_summary.json").write_text(json.dumps(preflight, indent=2) + "\n", encoding="utf-8")
 
     tables = {
         "coverage_report.csv": validate_inputs(sid, metadata, interactions),

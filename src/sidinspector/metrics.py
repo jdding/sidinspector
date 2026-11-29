@@ -15,6 +15,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from sidinspector.tables import read_table
+
 
 def _entropy(values: pd.Series) -> float:
     probs = values.value_counts(normalize=True)
@@ -43,8 +45,13 @@ def _group_cols(frame: pd.DataFrame) -> list[str]:
 def _train_events(interactions: pd.DataFrame) -> pd.DataFrame:
     if "split" not in interactions.columns:
         return interactions
-    train = interactions[interactions["split"] == "train"]
-    return train if not train.empty else interactions
+    labels = interactions["split"].astype("string").str.strip().str.lower().fillna("")
+    train = labels == "train"
+    if train.any():
+        return interactions.loc[train]
+    if labels.isin({"", "all", "full", "reference"}).all():
+        return interactions
+    raise ValueError("Interactions have explicit split labels but no 'train' rows for diagnostic metrics.")
 
 
 def _filter_dataset(frame: pd.DataFrame, dataset: object) -> pd.DataFrame:
@@ -428,9 +435,9 @@ def main() -> None:
     args = parser.parse_args()
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    sid = pd.read_parquet(args.sid_assignments)
-    item_metadata = pd.read_parquet(args.item_metadata)
-    interactions = pd.read_parquet(args.interactions)
+    sid = read_table(args.sid_assignments)
+    item_metadata = read_table(args.item_metadata)
+    interactions = read_table(args.interactions)
     coverage = validate_inputs(sid, item_metadata, interactions, allow_partial_coverage=args.allow_partial_coverage)
 
     tables = {

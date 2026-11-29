@@ -2,8 +2,7 @@
 
 LC-Rec releases item indices as JSON mappings from item ids to token strings
 such as ``<a_128>``. The format is compatible with the LETTER JSON index
-contract, but this module gives LC-Rec a method-specific CLI entry point and
-default labels for reviewer-facing resource use.
+contract. This entry point records LC-Rec as the mapping source.
 """
 
 from __future__ import annotations

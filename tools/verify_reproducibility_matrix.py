@@ -127,12 +127,19 @@ def main() -> None:
     matrix_rows = require_columns(MATRIX, REQUIRED_MATRIX_COLUMNS)
     if len(matrix_rows) < 8:
         raise RuntimeError(f"matrix has too few rows: {len(matrix_rows)}")
-    runnable = [row for row in matrix_rows if "fully runnable from release repo" in row["release_status"]]
-    if len(runnable) < 2:
-        raise RuntimeError("matrix should include at least toy and reviewer quickstart runnable rows")
+    runnable = {
+        row["paper_evidence"] for row in matrix_rows
+        if "fully runnable from release repo" in row["release_status"]
+    }
+    if not {"Toy diagnostic", "Music catalog quickstart"} <= runnable:
+        raise RuntimeError("matrix should include both the toy diagnostic and the music quickstart")
 
     for name, columns in REQUIRED_SNAPSHOTS.items():
         require_columns(SNAPSHOT_DIR / name, columns)
+
+    for row in read_csv(SNAPSHOT_DIR / "table1_evidence_catalog.csv"):
+        if not (ROOT / row["source_evidence"]).exists():
+            raise FileNotFoundError(f"Table 1 source for {row['row']}: {row['source_evidence']}")
 
     for name in REQUIRED_SOURCES:
         path = SOURCE_DIR / name

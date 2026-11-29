@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,7 @@ REQUIRED = [
     "src/sidinspector/baselines/rqkmeans.py",
     "examples/minimal_adapter.py",
     "examples/run_toy_diagnostic.py",
+    "examples/run_quickstart.py",
     "examples/run_reviewer_quickstart.py",
     "examples/quickstart.ipynb",
     "assets/sidinspector_workflow.png",
@@ -92,12 +94,15 @@ def main() -> None:
             cwd=ROOT,
             check=True,
         )
+        summary = json.loads((tmp_path / "toy_output" / "preflight_summary.json").read_text(encoding="utf-8"))
+        if summary["status"] != "passed":
+            raise RuntimeError("Toy diagnostic preflight failed")
         subprocess.run(
             [
                 sys.executable,
-                "examples/run_reviewer_quickstart.py",
+                "examples/run_quickstart.py",
                 "--output-dir",
-                str(tmp_path / "reviewer_quickstart"),
+                str(tmp_path / "quickstart"),
             ],
             cwd=ROOT,
             check=True,
@@ -105,7 +110,7 @@ def main() -> None:
     subprocess.run([sys.executable, "tools/verify_reproducibility_matrix.py"], cwd=ROOT, check=True)
     subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], cwd=ROOT, check=True)
     print("SIDInspector package verification passed.")
-    print("Verified: package import, toy diagnostic, reviewer quickstart, reproducibility matrix, and unit tests.")
+    print("Verified package import, toy diagnostic, quickstart, reproducibility matrix, and unit tests.")
 
 
 if __name__ == "__main__":

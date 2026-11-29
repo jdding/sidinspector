@@ -16,24 +16,25 @@ across popular and rare items.
 
 ## Quickstart
 
-The CPU demo requires Python 3.9 or later. Use the CIKM 2026 Resource Track
-artifact tagged `sidinspector-cikm2026-resource-v1.0.1` (package version `1.0.0`).
-Install it from a checkout; the package is not on PyPI.
+The demo runs on CPU with Python 3.9 or later. On macOS or Linux, install it
+in a virtual environment and run the bundled example.
 
 ```bash
 git clone https://github.com/jdding/sidinspector.git
 cd sidinspector
-git checkout sidinspector-cikm2026-resource-v1.0.1
-python3 -m pip install -e .
-python3 examples/run_reviewer_quickstart.py
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e .
+python examples/run_quickstart.py
 ```
 
-The demo normalizes a bundled music-like export, checks its joins, and writes
-`preflight_summary.json` and D1–D5 CSV reports to
-`examples/reviewer_quickstart_output/`. The [notebook](examples/quickstart.ipynb)
-runs the same demo from an installed checkout. This checks that the workflow
-runs. For the paper tables and their evidence, see the
-[reproducibility matrix](docs/REPRODUCIBILITY_MATRIX.md).
+On the 12-item music example, two items share a full code (D2 = 0.167).
+Open `runs/quickstart/preflight_summary.json` to check item coverage and
+`runs/quickstart/diagnostics/` for the D1–D5 reports. The
+[notebook](examples/quickstart.ipynb) walks through the same example.
+The [CIKM artifact tag](https://github.com/jdding/sidinspector/tree/sidinspector-cikm2026-resource-v1.0.1)
+preserves the paper's original code and instructions.
 
 ## Key findings
 
@@ -48,8 +49,12 @@ category-prefix control scored highest on neighborhood alignment (D3).
 | ReSID/GAOQ | 23,742 | 0.000 | 0.154 |
 | Category-prefix control | 23,742 | 0.000 | 0.447 |
 
-The [unrounded Table 2 values](docs/reproducibility/table2_musical_diagnostic.csv)
-are included in the repo. The GRID-style feature-text row is a controlled
+For the GRID-style capacity row, Table 2 prints D2 as 0.779. The released
+counts give 18,482 / 23,742 = 0.778452.
+[Table 2 data](docs/reproducibility/table2_musical_diagnostic.csv) ·
+[Collision counts](docs/reproducibility/sources/grid_cap_metrics/d2_collision.csv)
+
+The GRID-style feature-text row is a controlled
 export from a released residual k-means module; it does not reproduce GRID end
 to end. The deterministic category-prefix row calibrates D3. Recommendation
 quality requires downstream evaluation.
@@ -57,6 +62,17 @@ quality requires downstream evaluation.
 On the same catalog, the RQ-min reference has 17,247 unique SIDs (D2: 0.440;
 D3: 0.065). On a separate Instruments index of 9,922 items, LETTER and LC-Rec
 each have 9,897 unique full SIDs, with D3 of 0.109 and 0.052, respectively.
+
+Rebuild Tables 2 and 3 from the released metric summaries and check every row
+against the repository copies.
+
+```bash
+python tools/build_paper_tables.py --output-dir runs/paper_tables
+python tools/verify_reproducibility_matrix.py
+```
+
+The [reproducibility matrix](docs/REPRODUCIBILITY_MATRIX.md) identifies the
+inputs available for each result and the rows that require upstream data.
 
 ## Diagnostics
 
@@ -79,33 +95,30 @@ does not report D7 results.
 
 ## Inspect your own mapping
 
-For an export with one row per item:
-
-```csv
-item_id,sid_0,sid_1,sid_2
-1,12,3,91
-2,12,8,17
-```
-
-normalize and inspect it:
+Start with the five-item example below. To use your own data, point `data` at
+a directory containing your item codes (`item_id,sid_0,sid_1,...`), item
+metadata (`item_id`), and interactions (`user_id,item_id`). Use the same
+integer item IDs across all three files. If the side tables have a `dataset`
+column, pass its value to `--dataset`.
 
 ```bash
-python3 examples/minimal_adapter.py \
-  --input-csv path/to/item_codes.csv \
+data=examples/sample_data
+python examples/minimal_adapter.py \
+  --input-csv "$data/sid_codes.csv" \
   --output-dir runs/my_tokenizer \
   --method my_tokenizer \
-  --dataset my_dataset
+  --dataset toy
 
-python3 -m sidinspector.preflight \
+python -m sidinspector.preflight \
   --sid-assignments runs/my_tokenizer/sid_assignments.parquet \
-  --item-metadata runs/my_tokenizer/item_metadata.parquet \
-  --interactions runs/my_tokenizer/interactions.parquet \
+  --item-metadata "$data/item_metadata.csv" \
+  --interactions "$data/interactions.csv" \
   --run-metric-smoke
 
-python3 -m sidinspector.metrics \
+python -m sidinspector.metrics \
   --sid-assignments runs/my_tokenizer/sid_assignments.parquet \
-  --item-metadata runs/my_tokenizer/item_metadata.parquet \
-  --interactions runs/my_tokenizer/interactions.parquet \
+  --item-metadata "$data/item_metadata.csv" \
+  --interactions "$data/interactions.csv" \
   --output-dir runs/my_tokenizer/diagnostics
 ```
 

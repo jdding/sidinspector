@@ -1,51 +1,54 @@
-# Validated Adapter Status
+# Validated tokenizer adapters
 
-SIDInspector counts a named-method adapter as validated only when an official
-method source provides or can produce item-level SID codes that join to item
-metadata or interactions, and the normalized tables pass preflight plus D1-D5.
+For LETTER and LC-Rec, SIDInspector has checked the released Instruments index
+against the associated item catalog and interaction histories. Both indices
+cover 9,922 items and contain 9,897 distinct full codes. The recorded D3
+level-1 scores are 0.109 for LETTER and 0.052 for LC-Rec.
+[Recorded adapter metrics](reproducibility/official_adapter_metrics_snapshot.csv)
 
-## Validated Official Artifacts
+## Prepare the inputs
 
-### LETTER
+Use the index, item metadata, and interaction histories from the same method
+and dataset. Place the three JSON files under the directory shown below.
 
-- Source: official LETTER repository.
-- Artifact shape: JSON item-index mapping plus item metadata and interactions.
-- SIDInspector entry point: `python3 -m sidinspector.adapters.letter`.
-- Validation status: preflight and D1-D5 pass on official Instruments artifact.
+| Adapter | Official Instruments files | Local directory |
+| --- | --- | --- |
+| LETTER | [Instruments directory](https://github.com/HonghuiBao2000/LETTER/tree/master/data/Instruments) | `data/letter/` |
+| LC-Rec | [Dataset download in the upstream README](https://github.com/RUCAIBox/LC-Rec#dataset) | `data/lcrec/` |
 
-### LC-Rec
+## Run the adapter and diagnostics
 
-- Source: official LC-Rec repository and its linked Google Drive datasets.
-- Artifact shape: JSON item-index mapping plus item metadata and interactions.
-- SIDInspector entry point: `python3 -m sidinspector.adapters.lcrec`.
-- Validation status: preflight and D1-D5 pass on official Instruments artifact.
-
-Example:
+Run these commands from the repository root. For LC-Rec, use `adapter=lcrec`
+and `dataset=LCRec_Instruments`. Each index joins to its own side tables.
 
 ```bash
-python3 -m sidinspector.adapters.lcrec \
-  --index-json path/to/Instruments.index.json \
-  --item-json path/to/Instruments.item.json \
-  --inter-json path/to/Instruments.inter.json \
-  --dataset-name LCRec_Instruments \
-  --output-dir runs/lcrec_instruments
+adapter=letter
+dataset=LETTER_Instruments
+data=data/$adapter
+out=runs/${adapter}_instruments
+python -m "sidinspector.adapters.$adapter" \
+  --index-json "$data/Instruments.index.json" \
+  --item-json "$data/Instruments.item.json" \
+  --inter-json "$data/Instruments.inter.json" \
+  --dataset-name "$dataset" \
+  --output-dir "$out"
 
-python3 -m sidinspector.preflight \
-  --sid-assignments runs/lcrec_instruments/sid_assignments.parquet \
-  --item-metadata runs/lcrec_instruments/item_metadata.parquet \
-  --interactions runs/lcrec_instruments/interactions.parquet \
+python -m sidinspector.preflight \
+  --sid-assignments "$out/sid_assignments.parquet" \
+  --item-metadata "$out/item_metadata.parquet" \
+  --interactions "$out/interactions.parquet" \
   --run-metric-smoke
 
-python3 -m sidinspector.metrics \
-  --sid-assignments runs/lcrec_instruments/sid_assignments.parquet \
-  --item-metadata runs/lcrec_instruments/item_metadata.parquet \
-  --interactions runs/lcrec_instruments/interactions.parquet \
-  --output-dir runs/lcrec_instruments/diagnostics
+python -m sidinspector.metrics \
+  --sid-assignments "$out/sid_assignments.parquet" \
+  --item-metadata "$out/item_metadata.parquet" \
+  --interactions "$out/interactions.parquet" \
+  --d3-top-k 20 --d3-max-pair-events 2000000 --d3-max-user-items 200 \
+  --output-dir "$out/diagnostics"
 ```
 
-## Local-Only Adapter Checks
+Read the `weighted_collab_prefix_recall` value at `prefix_depth=1` in
+`diagnostics/d3_alignment.csv` to compare with the recorded D3 scores.
 
-Some method-specific code paths are useful engineering checks but are not
-listed here until an official item-code artifact passes the validation
-standard above. These local-only records are kept out of the public validated
-adapter catalog so they are not mistaken for named-method evidence.
+An additional named adapter qualifies for this catalog when its official
+item-level codes join to the supporting data and pass preflight and D1–D5.

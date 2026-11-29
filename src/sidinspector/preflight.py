@@ -11,19 +11,7 @@ import pandas as pd
 
 from sidinspector.interface import CONTRACTS, validate_columns
 from sidinspector.metrics import alignment, collision, deployment_cost, head_tail_capacity, validate_inputs
-
-
-def read_table(path: Path) -> pd.DataFrame:
-    """Read a local table format supported by the preflight command."""
-
-    suffix = path.suffix.lower()
-    if suffix == ".parquet":
-        return pd.read_parquet(path)
-    if suffix == ".csv":
-        return pd.read_csv(path)
-    if suffix in {".json", ".jsonl", ".ndjson"}:
-        return pd.read_json(path, lines=suffix in {".jsonl", ".ndjson"})
-    raise ValueError(f"unsupported table format for {path}; expected parquet, csv, json, or jsonl")
+from sidinspector.tables import read_table
 
 
 def _table_summary(name: str, path: Path, frame: pd.DataFrame) -> dict[str, Any]:

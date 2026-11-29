@@ -12,6 +12,11 @@ tokenizer and does not replace downstream Recall/NDCG evaluation.
 - `interactions`: `user_id`, `item_id`; optional `dataset`, `timestamp`, and
   `split`.
 
+Preflight and metrics accept CSV, Parquet, JSON arrays, or newline-delimited
+JSON. If you supply explicit splits, include training rows for each catalog.
+Collision popularity, co-occurrence, and popularity buckets use only those
+rows. For an unsplit reference history, omit `split` or use `all`.
+
 ## D1-D5 Reports
 
 - D1 utilization: per-level unique-code counts, entropy, Gini, and max code.

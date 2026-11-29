@@ -2,12 +2,15 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from sidinspector.metrics import main as run_metrics
 from sidinspector.preflight import preflight_inputs
+from sidinspector.tables import read_table
 
 
 class PreflightMetricInputsTest(unittest.TestCase):
@@ -89,6 +92,48 @@ class PreflightMetricInputsTest(unittest.TestCase):
                     run_metric_smoke=True,
                     max_metric_items=2,
                 )
+
+    def test_metrics_cli_reads_parquet_mapping_and_csv_side_tables(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sid_csv, metadata, events = self._write_inputs(root)
+            sid = root / "sid.parquet"
+            pd.read_csv(sid_csv).to_parquet(sid, index=False)
+            out = root / "reports"
+            argv = [
+                "metrics", "--sid-assignments", str(sid), "--item-metadata", str(metadata),
+                "--interactions", str(events), "--output-dir", str(out), "--d3-top-k", "1",
+            ]
+            with patch.object(sys, "argv", argv):
+                run_metrics()
+            d3 = pd.read_csv(out / "d3_alignment.csv").set_index("prefix_depth")
+            self.assertAlmostEqual(d3.loc[1, "mean_collab_prefix_recall"], 2 / 3)
+
+    def test_table_reader_accepts_named_parquet_and_explains_unknown_text(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "input.data"
+            expected = pd.DataFrame({"item_id": [1, 2]})
+            expected.to_parquet(path, index=False)
+            pd.testing.assert_frame_equal(read_table(path), expected)
+            path.write_text("item_id\tcategory\n1\tmusic\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unsupported table format"):
+                read_table(path)
+
+    def test_training_metrics_exclude_held_out_events(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sid, metadata, events = self._write_inputs(Path(tmp))
+            train = pd.read_csv(events)
+            baseline = preflight_inputs(sid, metadata, events, run_metric_smoke=True)
+            held_out = pd.DataFrame({
+                "dataset": ["toy", "toy"], "user_id": [12, 12], "item_id": [2, 3],
+                "split": ["valid", "test"],
+            })
+            pd.concat([train, held_out]).to_csv(events, index=False)
+            mixed = preflight_inputs(sid, metadata, events, run_metric_smoke=True)
+            self.assertEqual(mixed["metric_smoke_summary"], baseline["metric_smoke_summary"])
+            held_out.to_csv(events, index=False)
+            with self.assertRaisesRegex(ValueError, "no 'train' rows"):
+                preflight_inputs(sid, metadata, events, run_metric_smoke=True)
 
 
 if __name__ == "__main__":
